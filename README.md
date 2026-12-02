@@ -6,4 +6,7 @@ This repository contains work that was developed as part of [my](https://github.
 
 This work is based on the X-Wing implementation provided by the [X-Wing-KEM-Team](https://github.com/X-Wing-KEM-Team/xwing-benchmarks).
 
-The project also relies on components from [Libjade](https://github.com/formosa-crypto/libjade).
+The project also relies on components from the [Formosa Crypto project](https://formosa-crypto.org/):
+
+- [Libjade](https://github.com/formosa-crypto/libjade)
+- [libjbn](https://github.com/formosa-crypto/libjbn)
