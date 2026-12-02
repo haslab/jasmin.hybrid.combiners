@@ -1,0 +1,6 @@
+[submodule "submodules/libjade"]
+	path = submodules/libjade
+	url = https://github.com/formosa-crypto/formosa-libjade
+[submodule "submodules/libjbn"]
+	path = submodules/libjbn
+	url = https://github.com/formosa-crypto/libjbn
