@@ -4,3 +4,6 @@
 [submodule "submodules/libjbn"]
 	path = submodules/libjbn
 	url = https://github.com/formosa-crypto/libjbn
+[submodule "submodules/formosa_25519"]
+	path = submodules/formosa_25519
+	url = https://github.com/formosa-crypto/formosa-25519
