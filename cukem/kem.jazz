@@ -1,0 +1,4 @@
+require "../submodules/libjade/src/mlkem/avx2/sct/768/params.jinc"
+require "../submodules/libjade/src/mlkem/avx2/sct/common/indcpa.jinc"
+
+// jasminc -I Keccak="../submodules/libjade/src/fips202" kem.jazz

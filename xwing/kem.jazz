@@ -1,0 +1,12 @@
+require "../submodules/libjade/src/mlkem/avx2/sct/768/params.jinc"
+require "../submodules/libjade/src/mlkem/avx2/sct/common/mlkem.jinc"
+require "../submodules/formosa_25519/src/crypto_scalarmult/curve25519/amd64/mulx/curve25519.jinc"
+require "params.jinc"
+
+// jasminc -I Keccak="../submodules/libjade/src/fips202" kem.jazz
+
+// __crypto_kem_keypair_jazz
+// __crypto_kem_encaps_derand_jazz
+// __crypto_kem_decaps_jazz
+// __curve25519_mulx_base(reg u64[4] _k) -> reg u64[4]
+// __curve25519_mulx(reg u64[4] _k _u) -> reg u64[4]
