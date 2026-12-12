@@ -1,0 +1,54 @@
+from Keccak require "common/keccak1600_default.jinc"
+from Keccak require "ref/common/keccakf1600.jinc"
+from Keccak require "ref/common/keccak1600.jinc"
+
+// The array helpers need a separate instance for each array size.
+namespace A32 {
+  param int _ASIZE = 32;
+  from Keccak require "ref/common/keccak1600_fixedsizes_ASIZE.jinc"
+}
+
+namespace A64 {
+  param int _ASIZE = 64;
+  from Keccak require "ref/common/keccak1600_fixedsizes_ASIZE.jinc"
+}
+
+namespace A96 {
+  param int _ASIZE = 96;
+  from Keccak require "ref/common/keccak1600_fixedsizes_ASIZE.jinc"
+}
+
+
+fn shake256_32_96
+(   reg const ptr u8[32] seed,
+    reg mut ptr u8[96] expanded
+) -> reg ptr u8[96]
+{
+  stack u64[25] st_s;
+  reg ptr u64[25] st;
+
+  // SHAKE256(seed), with 96 output bytes.
+  st = st_s;
+  st = __state_init(st);
+  st, _ = A32::__absorb(st, 0, seed, SHAKE, R136);
+  _, expanded = A96::__squeeze(st, expanded, R136);
+
+  return expanded;
+}
+
+
+fn sha3_256_64
+( reg mut ptr u8[32] digest
+, reg const ptr u8[64] message
+) -> reg ptr u8[32]
+{
+  stack u64[25] st_s;
+  reg ptr u64[25] st;
+
+  st = st_s;
+  st = __state_init(st);
+  st, _ = A64::__absorb(st, 0, message, SHA3, R136);
+  _, digest = A32::__squeeze(st, digest, R136);
+
+  return digest;
+}

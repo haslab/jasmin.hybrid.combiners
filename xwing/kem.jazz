@@ -2,6 +2,7 @@ require "../submodules/libjade/src/mlkem/avx2/sct/768/params.jinc"
 require "../submodules/libjade/src/mlkem/avx2/sct/common/mlkem.jinc"
 require "../submodules/formosa_25519/src/crypto_scalarmult/curve25519/amd64/mulx/curve25519.jinc"
 require "params.jinc"
+require "keccak_functions.jazz"
 
 // jasminc -I Keccak="../submodules/libjade/src/fips202" kem.jazz
 
@@ -10,3 +11,59 @@ require "params.jinc"
 // __crypto_kem_decaps_jazz
 // __curve25519_mulx_base(reg u64[4] _k) -> reg u64[4]
 // __curve25519_mulx(reg u64[4] _k _u) -> reg u64[4]
+
+fn expandDecapsulationKey
+(
+    reg ptr u8[MLKEM_SECRETKEYBYTES] skM,
+    reg ptr u8[32] skX,
+    reg ptr u8[MLKEM_PUBLICKEYBYTES] pkM,
+    reg ptr u8[32] pkX,
+    reg ptr u8[32] sk
+)   ->  reg ptr u8[MLKEM_SECRETKEYBYTES],
+        reg ptr u8[32],
+        reg ptr u8[MLKEM_PUBLICKEYBYTES],
+        reg ptr u8[32]
+{
+    reg ptr u8[96] expanded;
+    reg u64[4] k;
+    reg u64[4] r;
+    
+    expanded = shake256_32_96(sk, expanded);
+
+    pkM, skM = __crypto_kem_keypair_jazz(pkM, skM, expanded[0:64]);
+    
+    skX = expanded[64:32];
+    k = #copy(skX);
+
+    r = __curve25519_mulx_base(k);
+    pkX = #copy(r);
+    skX = #copy(k);
+
+    return skM, skX, pkM, pkX;
+}
+
+
+fn GenerateKeyPairDerand
+(   reg ptr u8[32 + MLKEM_PUBLICKEYBYTES] pk,
+    reg ptr u8[32] sk
+)   -> reg ptr u8[32],
+       reg ptr u8[32 + MLKEM_PUBLICKEYBYTES]
+{
+    reg ptr u8[MLKEM_SECRETKEYBYTES] skM;
+    reg ptr u8[32] skX;
+    reg ptr u8[MLKEM_PUBLICKEYBYTES] pkM;
+    reg ptr u8[32] pkX;
+    
+    skM, skX, pkM, pkX = expandDecapsulationKey(skM, skX, pkM, pkX, sk);
+
+    pk[0:MLKEM_PUBLICKEYBYTES] = #copy(pkM);
+    pk[MLKEM_PUBLICKEYBYTES:32] = #copy(pkX);
+    
+    return sk, pk;
+}
+
+//inline int i;
+//for i = 0 to 4
+//{
+//    k[i] = expanded[:u64 64+8*i:64+8*(1+i)];
+//}
