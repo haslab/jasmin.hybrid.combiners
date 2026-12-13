@@ -27,17 +27,25 @@ fn expandDecapsulationKey
     reg ptr u8[96] expanded;
     reg u64[4] k;
     reg u64[4] r;
+    stack u8[96] expanded_s;
+    inline int i;
     
+    expanded = expanded_s;
     expanded = shake256_32_96(sk, expanded);
 
     pkM, skM = __crypto_kem_keypair_jazz(pkM, skM, expanded[0:64]);
     
-    skX = expanded[64:32];
-    k = #copy(skX);
+    skX = #copy(expanded[64:32]);
+
+    for i = 0 to 4 {
+        k[i] = skX[:u64 i];
+    }
 
     r = __curve25519_mulx_base(k);
-    pkX = #copy(r);
-    skX = #copy(k);
+    
+    for i = 0 to 4 {
+        pkX[:u64 i] = r[i];
+    }
 
     return skM, skX, pkM, pkX;
 }
@@ -53,6 +61,16 @@ fn GenerateKeyPairDerand
     reg ptr u8[32] skX;
     reg ptr u8[MLKEM_PUBLICKEYBYTES] pkM;
     reg ptr u8[32] pkX;
+
+    stack u8[MLKEM_SECRETKEYBYTES] skM_s;
+    stack u8[32] skX_s;
+    stack u8[MLKEM_PUBLICKEYBYTES] pkM_s;
+    stack u8[32] pkX_s;
+
+    skM = skM_s;
+    skX = skX_s;
+    pkM = pkM_s;
+    pkX = pkX_s;
     
     skM, skX, pkM, pkX = expandDecapsulationKey(skM, skX, pkM, pkX, sk);
 
@@ -61,9 +79,3 @@ fn GenerateKeyPairDerand
     
     return sk, pk;
 }
-
-//inline int i;
-//for i = 0 to 4
-//{
-//    k[i] = expanded[:u64 64+8*i:64+8*(1+i)];
-//}
