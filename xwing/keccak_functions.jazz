@@ -1,11 +1,10 @@
-// The array helpers need a separate instance for each array size.
 namespace B32 {
   param int _ASIZE = 32;
   from Keccak require "ref/common/keccak1600_fixedsizes_ASIZE.jinc"
 }
 
-namespace B64 {
-  param int _ASIZE = 64;
+namespace B134 {
+  param int _ASIZE = 134;
   from Keccak require "ref/common/keccak1600_fixedsizes_ASIZE.jinc"
 }
 
@@ -15,34 +14,38 @@ namespace B96 {
 }
 
 
-fn shake256_32_96
-(   reg ptr u8[32] seed,
-    reg ptr u8[96] expanded
-) -> reg ptr u8[96]
+fn shake256_32_96(
+    reg ptr u8[32] seed,
+    reg ptr u8[96] expanded)
+ -> reg ptr u8[96]
 {
+  #spill(expanded);
   stack u64[25] st_s;
   reg ptr u64[25] st;
 
   st = st_s;
   st = __state_init(st);
   st, _ = B32::__absorb(st, 0, seed, SHAKE, R136);
+  #unspill(expanded);
   _, expanded = B96::__squeeze(st, expanded, R136);
 
   return expanded;
 }
 
 
-fn sha3_256_64
-( reg ptr u8[32] digest
-, reg ptr u8[64] message
-) -> reg ptr u8[32]
+fn sha3_256_134(
+    reg ptr u8[32] digest,
+    reg ptr u8[134] message)
+ -> reg ptr u8[32]
 {
-  stack u64[25] st_s;
+  #spill(digest);
+  stack u64[25] st_s; // 25*64=1600
   reg ptr u64[25] st;
 
   st = st_s;
   st = __state_init(st);
-  st, _ = B64::__absorb(st, 0, message, SHA3, R136);
+  st, _ = B134::__absorb(st, 0, message, SHA3, R136);
+  #unspill(digest);
   _, digest = B32::__squeeze(st, digest, R136);
 
   return digest;

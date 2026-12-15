@@ -6,3 +6,4 @@ libjade-*
 *.csv
 __pycache__
 .venv
+kat_helper.py
