@@ -6,88 +6,58 @@ require "keccak_functions.jazz"
 
 // jasminc -I Keccak="../submodules/libjade/src/fips202" kem.jazz
 
-fn expandDecapsulationKey(
-    reg ptr u8[MLKEM_SECRETKEYBYTES] skM,
-    reg ptr u8[32] skX,
-    reg ptr u8[MLKEM_PUBLICKEYBYTES] pkM,
-    reg ptr u8[32] pkX,
-    reg ptr u8[32] sk)
-->  reg ptr u8[MLKEM_SECRETKEYBYTES],
-    reg ptr u8[32],
-    reg ptr u8[MLKEM_PUBLICKEYBYTES],
+inline fn expandDecapsulationKey(
+    reg mut ptr u8[MLKEM_PUBLICKEYBYTES] pkM,
+    reg mut ptr u8[32] pkX,
+    reg const ptr u8[32] sk)
+->  reg ptr u8[MLKEM_PUBLICKEYBYTES],
     reg ptr u8[32]
 {
-    #spill(skM, skX, pkM, pkX);
-    reg ptr u8[96] expanded;
-    stack u8[96] expanded_s;
-    
-    expanded = expanded_s;
-    expanded = shake256_32_96(sk, expanded);
-
-    #unspill(pkM, skM);
-    #spill(expanded);
-    pkM, skM = __crypto_kem_keypair_jazz(pkM, skM, expanded[0:64]);
-
-    #spill(pkM, skM);
-    #unspill(expanded, skX);
-
-    skX = #copy(expanded[64:32]);
-
-    reg u64[4] k;
+    stack u8[96] expanded;
+    stack u8[MLKEM_SECRETKEYBYTES] skM;
+    stack u8[MLKEM_PUBLICKEYBYTES] pkM_s;
+    reg u64[4] pkX_r64;
     inline int i;
 
-    for i = 0 to 4 {
-        k[i] = skX[:u64 i];
-    }
+    #spill(pkM, pkX);
 
-    #spill(skX);
+    expanded = shake256_32_96(sk, expanded);
 
-    k = __curve25519_mulx_base(k);
-    
-    #unspill(pkX);
+    // ML-KEM writes into a local buffer, then one #copy into pkM: written in
+    // place, pkM (a sub-array of pk) gets both a non-inline call on one of its
+    // sub-arrays and direct stores, and stack allocation then rejects
+    // pk[0:MLKEM_PUBLICKEYBYTES] = pkM in GeneratePKDerand ("region ... is partial").
+    // The buffer also lets the keypair's internal pk die before its
+    // _sha3_256A_APK call, which register allocation needs.
+    pkM_s, skM = __crypto_kem_keypair_jazz(pkM_s, skM, expanded[0:64]);
+    #unspill(pkM);
+    pkM = #copy(pkM_s);
+    #spill(pkM);
 
-    for i = 0 to 4 {
-        pkX[:u64 i] = k[i];
-    }
-    
-    #unspill(pkM, skM, skX);
+    for i = 0 to 4 { pkX_r64[i] = expanded[:u64 8+i]; }
+    pkX_r64 = __curve25519_mulx_base(pkX_r64);
+    #unspill(pkM, pkX);
+    for i = 0 to 4 { pkX[:u64 i] = pkX_r64[i]; }
 
-    return skM, skX, pkM, pkX;
+    return pkM, pkX;
 }
 
 
-fn GenerateKeyPairDerand(
-    reg ptr u8[32] sk,
-    reg ptr u8[32 + MLKEM_PUBLICKEYBYTES] pk)
- -> reg ptr u8[32],
-    reg ptr u8[32 + MLKEM_PUBLICKEYBYTES]
+fn GeneratePKDerand(
+    reg const ptr u8[32] sk,
+    reg mut ptr u8[MLKEM_PUBLICKEYBYTES+32] pk)
+ -> reg ptr u8[MLKEM_PUBLICKEYBYTES+32]
 {
-    #spill(sk, pk);
-    reg ptr u8[MLKEM_SECRETKEYBYTES] skM;
-    reg ptr u8[32] skX;
     reg ptr u8[MLKEM_PUBLICKEYBYTES] pkM;
     reg ptr u8[32] pkX;
 
-    stack u8[MLKEM_SECRETKEYBYTES] skM_s;
-    stack u8[32] skX_s;
-    stack u8[MLKEM_PUBLICKEYBYTES] pkM_s;
-    stack u8[32] pkX_s;
-
-    skM = skM_s;
-    skX = skX_s;
-    pkM = pkM_s;
-    pkX = pkX_s;
+    pkM = pk[0 : MLKEM_PUBLICKEYBYTES];
+    pkX = pk[MLKEM_PUBLICKEYBYTES : 32];
+    #spill(pk);
+    pkM, pkX = expandDecapsulationKey(pkM, pkX, sk);
+    #unspill(pk);
+    pk[0 : MLKEM_PUBLICKEYBYTES] = pkM;
+    pk[MLKEM_PUBLICKEYBYTES : 32] = pkX;
     
-    skM, skX, pkM, pkX = expandDecapsulationKey(skM, skX, pkM, pkX, sk);
-
-    #unspill(sk, pk);
-
-    inline int i; 
-    
-    i = 0;
-    while (i < MLKEM_PUBLICKEYBYTES) { pk[i] = pkM[i]; i += 1;}
-    i = 0;
-    while (i < 32) {pk[MLKEM_PUBLICKEYBYTES + i] = pkX[i]; i += 1;}
-    
-    return sk, pk;
+    return pk;
 }

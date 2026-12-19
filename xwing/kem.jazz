@@ -1,12 +1,13 @@
 require "kem.jinc"
 
 export fn keygen_derand(
-    reg ptr u8[32] sk,
-    reg ptr u8[32 + MLKEM_PUBLICKEYBYTES] pk)
+    reg mut ptr u8[32] sk,
+    reg mut ptr u8[32 + MLKEM_PUBLICKEYBYTES] pk)
  -> reg ptr u8[32],
     reg ptr u8[32 + MLKEM_PUBLICKEYBYTES]
 {
-    sk, pk = GenerateKeyPairDerand(sk, pk);
-
+    #spill(sk);
+    pk = GeneratePKDerand(sk, pk);
+    #unspill(sk);
     return sk, pk;
 }
