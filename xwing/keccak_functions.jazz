@@ -34,8 +34,8 @@ fn shake256_32_96(
 
 
 fn sha3_256_134(
-    reg ptr u8[32] digest,
-    reg ptr u8[134] message)
+    reg mut ptr u8[32] digest,
+    reg const ptr u8[134] message)
  -> reg ptr u8[32]
 {
   stack u64[25] st;
@@ -44,7 +44,7 @@ fn sha3_256_134(
 
   st = __state_init(st);
   st, _ = B134::__absorb(st, 0, message, SHA3, R136);
-  
+
   #unspill(digest);
   _, digest = B32::__squeeze(st, digest, R136);
 

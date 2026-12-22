@@ -11,3 +11,17 @@ export fn keygen_derand(
     #unspill(sk);
     return sk, pk;
 }
+
+export fn encaps_derand(
+    reg mut ptr u8[32] ss,
+    reg mut ptr u8[32 + MLKEM_CIPHERTEXTBYTES] c,
+    reg const ptr u8[MLKEM_PUBLICKEYBYTES+32] pk,
+    reg const ptr u8[64] eseed
+)
+ -> reg mut ptr u8[32],
+    reg mut ptr u8[32 + MLKEM_CIPHERTEXTBYTES]
+{
+    ss, c = EncapsulateDerand(ss, c, pk, eseed);
+
+    return ss, c;
+}
