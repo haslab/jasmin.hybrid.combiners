@@ -38,13 +38,13 @@ fn sha3_256_134(
     reg ptr u8[134] message)
  -> reg ptr u8[32]
 {
-  #spill(digest);
-  stack u64[25] st_s; // 25*64=1600
-  reg ptr u64[25] st;
+  stack u64[25] st;
 
-  st = st_s;
+  #spill(digest);
+
   st = __state_init(st);
   st, _ = B134::__absorb(st, 0, message, SHA3, R136);
+  
   #unspill(digest);
   _, digest = B32::__squeeze(st, digest, R136);
 

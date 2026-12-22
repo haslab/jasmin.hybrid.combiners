@@ -1,7 +1,6 @@
 require "../submodules/libjade/src/mlkem/avx2/sct/768/params.jinc"
 require "../submodules/libjade/src/mlkem/avx2/sct/common/mlkem.jinc"
 require "../submodules/formosa_25519/src/crypto_scalarmult/curve25519/amd64/mulx/curve25519.jinc"
-require "params.jinc"
 require "keccak_functions.jazz"
 
 // jasminc -I Keccak="../submodules/libjade/src/fips202" kem.jazz
@@ -23,18 +22,12 @@ inline fn expandDecapsulationKey(
 
     expanded = shake256_32_96(sk, expanded);
 
-    // ML-KEM writes into a local buffer, then one #copy into pkM: written in
-    // place, pkM (a sub-array of pk) gets both a non-inline call on one of its
-    // sub-arrays and direct stores, and stack allocation then rejects
-    // pk[0:MLKEM_PUBLICKEYBYTES] = pkM in GeneratePKDerand ("region ... is partial").
-    // The buffer also lets the keypair's internal pk die before its
-    // _sha3_256A_APK call, which register allocation needs.
     pkM_s, skM = __crypto_kem_keypair_jazz(pkM_s, skM, expanded[0:64]);
     #unspill(pkM);
     pkM = #copy(pkM_s);
     #spill(pkM);
 
-    for i = 0 to 4 { pkX_r64[i] = expanded[:u64 8+i]; }
+    for i = 0 to 4 { pkX_r64[i] = expanded[:u64 8+i]; } //Jump the first 64 bytes (64 bits = 8 bytes, 8*8=64 bytes) and copy the last 32
     pkX_r64 = __curve25519_mulx_base(pkX_r64);
     #unspill(pkM, pkX);
     for i = 0 to 4 { pkX[:u64 i] = pkX_r64[i]; }
@@ -60,4 +53,32 @@ fn GeneratePKDerand(
     pk[MLKEM_PUBLICKEYBYTES : 32] = pkX;
     
     return pk;
+}
+
+fn combiner(
+    reg mut ptr u8[32] digest,
+    reg const ptr u8[32] ssM,
+    reg const ptr u8[32] ssX,
+    reg const ptr u8[32] ctX,
+    reg const ptr u8[32] pkX)
+ -> reg ptr u8[32]
+{
+    stack u8[134] in;
+
+    in[0 : 32] = #copy(ssM);
+    in[32 : 32] = #copy(ssX);
+    in[32*2 : 32] = #copy(ctX);
+    in[32*3 : 32] = #copy(pkX);
+
+    // X-Wing label
+    in[128] = 0x5c;
+    in[129] = 0x2e;
+    in[130] = 0x2f;
+    in[131] = 0x2f;
+    in[132] = 0x5e;
+    in[133] = 0x5c;
+
+    digest = sha3_256_134(digest, in);
+
+    return digest;
 }
