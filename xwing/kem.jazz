@@ -1,5 +1,6 @@
 require "kem.jinc"
 
+#[ct = "sk × pk → sk × {pk, sk}"]
 export fn keygen_derand(
     reg mut ptr u8[32] sk,
     reg mut ptr u8[32 + MLKEM_PUBLICKEYBYTES] pk)
@@ -12,6 +13,7 @@ export fn keygen_derand(
     return sk, pk;
 }
 
+#[ct = "ss × c × pk × eseed → {eseed, pk, ss} × {c, eseed, pk}"]
 export fn encaps_derand(
     reg mut ptr u8[32] ss,
     reg mut ptr u8[32 + MLKEM_CIPHERTEXTBYTES] c,
@@ -24,4 +26,16 @@ export fn encaps_derand(
     ss, c = EncapsulateDerand(ss, c, pk, eseed);
 
     return ss, c;
+}
+
+#[ct = "ss × c × sk → {c, sk, ss}"]
+export fn decaps(
+    reg mut ptr u8[32] ss,
+    reg const ptr u8[32 + MLKEM_CIPHERTEXTBYTES] c,
+    reg const ptr u8[32] sk)
+ -> reg ptr u8[32]
+{
+    ss = Decapsulate(ss, c, sk);
+
+    return ss;
 }

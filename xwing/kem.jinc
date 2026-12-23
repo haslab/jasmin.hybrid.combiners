@@ -143,3 +143,48 @@ fn EncapsulateDerand(
 
     return ss, c;
 }
+
+fn Decapsulate(
+    reg mut ptr u8[32] ss,
+    reg const ptr u8[32 + MLKEM_CIPHERTEXTBYTES] c,
+    reg const ptr u8[32] sk)
+ -> reg ptr u8[32]
+{
+    stack u8[MLKEM_CIPHERTEXTBYTES] cM;
+    stack u8[32] cX;
+    stack u8[32] ssM;
+    stack u8[32] ssX;
+    stack u8[MLKEM_SECRETKEYBYTES] skM;
+    stack u8[96] expanded;
+    stack u8[MLKEM_PUBLICKEYBYTES] pkM;
+    stack u8[32] pkX;
+    reg u64[4] t64;
+    reg u64[4] cX64;
+    inline int i;
+    
+    #spill(ss);
+    cM = #copy(c[0 : MLKEM_CIPHERTEXTBYTES]);
+    cX = #copy(c[MLKEM_CIPHERTEXTBYTES : 32]);
+
+    expanded = shake256_32_96(sk, expanded);
+
+    pkM, skM = __crypto_kem_keypair_jazz(pkM, skM, expanded[0:64]);
+
+    for i = 0 to 4 { t64[i] = expanded[:u64 8+i]; } //Jump the first 64 bytes (64 bits = 8 bytes, 8*8=64 bytes) and copy the last 32
+
+    t64 = __curve25519_mulx_base(t64);
+    for i = 0 to 4 { pkX[:u64 i] = t64[i]; }
+
+    ssM = __crypto_kem_dec_jazz(ssM, cM, skM);
+
+    for i = 0 to 4 { cX64[i] = cX[:u64 i]; }
+    for i = 0 to 4 { t64[i] = expanded[:u64 8+i]; }
+    
+    t64 = __curve25519_mulx(t64, cX64);
+    for i = 0 to 4 { ssX[:u64 i] = t64[i]; }
+
+    #unspill(ss);
+    ss = combiner(ss, ssM, ssX, cX, pkX);
+
+    return ss;
+}
