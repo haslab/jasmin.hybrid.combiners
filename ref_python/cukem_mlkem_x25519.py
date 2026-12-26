@@ -1,8 +1,7 @@
 from os import urandom
-from hashlib import sha3_256
+from hashlib import sha3_256, shake_256
 from kyber_py.ml_kem import ML_KEM_768
 import x25519
-from Crypto.Hash import KMAC128
 
 # Implementation of CuKEM+ (https://eprint.iacr.org/2025/1862) combining K-PKE of ML-KEM-768 and X25519
 
@@ -25,66 +24,34 @@ from Crypto.Hash import KMAC128
 def G(m):
     return sha3_256(m).digest()
 
-def H(m, k, c):
-    return sha3_256(m + k + c).digest()
+def H(m):
+    return sha3_256(m).digest()
 
-def f(k, data):
-    return KMAC128.new(key=k, data=data, mac_len=32).digest()
-
-def KeyGen():
-    skX = urandom(32)
-
-    pkX = x25519.X(skX, x25519.BASE)
-
-    d = urandom(32)
-    pkM, skM  = ML_KEM_768._k_pke_keygen(d)
-
-    s = urandom(16) # lambda = 128?
-
-    pk, sk = (pkX, pkM), (skX, skM, s, pkM) # added pkM to sk to be available in Decaps
-
-    return sk, pk
+def f(m):
+    return shake_256(m).digest(32)
 
 def KeyGen_derand(coins):
-    assert len(coins) == 80 # 32*2+16
-
-    skX = coins[32:64]
-
-    pkX = x25519.X(skX, x25519.BASE)
+    assert len(coins) == 32*3
 
     d = coins[:32]
     pkM, skM  = ML_KEM_768._k_pke_keygen(d)
 
+    skX = coins[32:64]
+    pkX = x25519.X(skX, x25519.BASE)
+
     s = coins[64:]
 
-    pk, sk = (pkX, pkM), (skX, skM, s, pkM) # added pkM to sk to be available in Decaps
+    pk, sk = (pkM, pkX), (skM, pkM, skX, s) # added pkM to sk to be available in Decaps
 
     return sk, pk
 
-
-def Encaps(pk):
-    (pkX, pkM) = pk
-    
-    m = urandom(32)
-    r = G(m) # r needs to be 32 bytes according to FIPS 203
-
-    cM = ML_KEM_768._k_pke_encrypt(pkM, m, r)
-
-    ske = urandom(32)
-
-    cX = x25519.X(ske, x25519.BASE) 
-    ssX = x25519.X(ske, pkX)        
-
-    c = (cM, cX) 
-
-    ss = H(m, ssX, cX) 
-
-    return ss, c
+def KeyGen():
+    return KeyGen_derand(urandom(32*3))
 
 def Encaps_derand(pk, coins):
     assert len(coins) == 64 #32*2
 
-    (pkX, pkM) = pk
+    (pkM, pkX) = pk
 
     m = coins[:32]
 
@@ -99,24 +66,26 @@ def Encaps_derand(pk, coins):
 
     c = (cM, cX) 
 
-    ss = H(m, ssX, cX) 
+    ss = H(m + ssX + cX) 
 
     return ss, c
 
+def Encaps(pk):
+    return Encaps_derand(pk, urandom(64))
 
 def Decaps(sk, c):
-    (skX, skM, s, pkM) = sk
+    (skM, pkM, skX, s) = sk
     (cM, cX) = c
 
-    m_ = ML_KEM_768._k_pke_decrypt(skM, cM)
-    r_ = G(m_)
+    m = ML_KEM_768._k_pke_decrypt(skM, cM)
+    r = G(m)
 
-    if ML_KEM_768._k_pke_encrypt(pkM, m_, r_) != cM:
-        return f(s, cM+cX) 
+    if ML_KEM_768._k_pke_encrypt(pkM, m, r) != cM:
+        return f(s + cM + cX) 
 
     ssX = x25519.X(skX, cX)
 
-    ss = H(m_, ssX, cX)
+    ss = H(m + ssX + cX)
 
     return ss
 
