@@ -1,0 +1,42 @@
+require "../submodules/libjade/src/mlkem/avx2/sct/768/params.jinc"
+require "../submodules/libjade/src/mlkem/avx2/sct/common/indcpa.jinc"
+require "../submodules/formosa_25519/src/crypto_scalarmult/curve25519/amd64/mulx/curve25519.jinc"
+require "keccak_functions.jazz"
+
+// jasminc -I Keccak="../submodules/libjade/src/fips202" kem.jazz
+
+fn GeneratePKDerand(
+    reg const ptr u8[32] sk,
+    reg mut ptr u8[MLKEM_PUBLICKEYBYTES+32] pk)
+ -> reg ptr u8[MLKEM_PUBLICKEYBYTES+32]
+{
+    reg ptr u8[MLKEM_PUBLICKEYBYTES] pkM;
+    reg ptr u8[32] pkX;
+
+    stack u8[96] expanded;
+    stack u8[MLKEM_POLYVECBYTES] skM;
+    stack u8[MLKEM_PUBLICKEYBYTES] pkM_s;
+    reg u64[4] t64;
+    inline int i;
+
+    pkM = pk[0 : MLKEM_PUBLICKEYBYTES];
+    pkX = pk[MLKEM_PUBLICKEYBYTES : 32];
+    #spill(pkM, pkX, pk);
+
+    expanded = shake256_32_96(sk, expanded);
+
+    pkM_s, skM = __indcpa_keypair(pkM_s, skM, expanded[0:32]);
+    #unspill(pkM);
+    pkM = #copy(pkM_s);
+    #spill(pkM);
+
+    for i = 0 to 4 { t64[i] = expanded[:u64 4+i]; } //Jump the first 32 bytes (64 bits = 8 bytes, 8*4=32 bytes) and copy expanded[32:64]
+    t64 = __curve25519_mulx_base(t64);
+    #unspill(pkM, pkX, pk);
+    for i = 0 to 4 { pkX[:u64 i] = t64[i]; }
+
+    pk[0 : MLKEM_PUBLICKEYBYTES] = pkM;
+    pk[MLKEM_PUBLICKEYBYTES : 32] = pkX;
+    
+    return pk;
+}

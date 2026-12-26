@@ -21,13 +21,13 @@ import x25519
 
 # s is the key to f
 
-def G(m):
+def G32(m):
     return sha3_256(m).digest()
 
-def H(m):
+def H96(m):
     return sha3_256(m).digest()
 
-def f(m):
+def f1152(m):
     return shake_256(m).digest(32)
 
 def KeyGen_derand(coins):
@@ -55,7 +55,7 @@ def Encaps_derand(pk, coins):
 
     m = coins[:32]
 
-    r = G(m) # r needs to be 32 bytes according to FIPS 203
+    r = G32(m) # r needs to be 32 bytes according to FIPS 203
 
     cM = ML_KEM_768._k_pke_encrypt(pkM, m, r)
 
@@ -66,7 +66,7 @@ def Encaps_derand(pk, coins):
 
     c = (cM, cX) 
 
-    ss = H(m + ssX + cX) 
+    ss = H96(m + ssX + cX) 
 
     return ss, c
 
@@ -78,14 +78,14 @@ def Decaps(sk, c):
     (cM, cX) = c
 
     m = ML_KEM_768._k_pke_decrypt(skM, cM)
-    r = G(m)
+    r = G32(m)
 
     if ML_KEM_768._k_pke_encrypt(pkM, m, r) != cM:
-        return f(s + cM + cX) 
+        return f1152(s + cM + cX) 
 
     ssX = x25519.X(skX, cX)
 
-    ss = H(m + ssX + cX)
+    ss = H96(m + ssX + cX)
 
     return ss
 

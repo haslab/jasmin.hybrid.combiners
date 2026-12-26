@@ -1,0 +1,87 @@
+namespace B32 {
+  param int _ASIZE = 32;
+  from Keccak require "ref/common/keccak1600_fixedsizes_ASIZE.jinc"
+}
+
+namespace B1152 {
+  param int _ASIZE = 1152;
+  from Keccak require "ref/common/keccak1600_fixedsizes_ASIZE.jinc"
+}
+
+namespace B96 {
+  param int _ASIZE = 96;
+  from Keccak require "ref/common/keccak1600_fixedsizes_ASIZE.jinc"
+}
+
+fn shake256_32_96(
+    reg const ptr u8[32] seed,
+    reg mut ptr u8[96] expanded)
+ -> reg ptr u8[96]
+{
+  stack u64[25] st;
+
+  #spill(expanded);
+
+  st = __state_init(st);
+  st, _ = B32::__absorb(st, 0, seed, SHAKE, R136);
+
+  #unspill(expanded);
+  _, expanded = B96::__squeeze(st, expanded, R136);
+
+  return expanded;
+}
+
+fn shake256_1152_32(
+    reg const ptr u8[1152] seed,
+    reg mut ptr u8[32] expanded)
+ -> reg ptr u8[32]
+{
+  stack u64[25] st;
+
+  #spill(expanded);
+
+  st = __state_init(st);
+  st, _ = B1152::__absorb(st, 0, seed, SHAKE, R136);
+
+  #unspill(expanded);
+  _, expanded = B32::__squeeze(st, expanded, R136);
+
+  return expanded;
+}
+
+
+fn sha3_256_32(
+    reg mut ptr u8[32] digest,
+    reg const ptr u8[32] message)
+ -> reg ptr u8[32]
+{
+  stack u64[25] st;
+
+  #spill(digest);
+
+  st = __state_init(st);
+  st, _ = B32::__absorb(st, 0, message, SHA3, R136);
+
+  #unspill(digest);
+  _, digest = B32::__squeeze(st, digest, R136);
+
+  return digest;
+}
+
+fn sha3_256_96(
+    reg mut ptr u8[32] digest,
+    reg const ptr u8[96] message)
+ -> reg ptr u8[32]
+{
+  stack u64[25] st;
+
+  #spill(digest);
+
+  st = __state_init(st);
+  st, _ = B96::__absorb(st, 0, message, SHA3, R136);
+
+  #unspill(digest);
+  _, digest = B32::__squeeze(st, digest, R136);
+
+  return digest;
+}

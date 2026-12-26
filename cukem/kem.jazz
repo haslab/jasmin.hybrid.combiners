@@ -1,4 +1,15 @@
-require "../submodules/libjade/src/mlkem/avx2/sct/768/params.jinc"
-require "../submodules/libjade/src/mlkem/avx2/sct/common/indcpa.jinc"
+require "kem.jinc"
 
-// jasminc -I Keccak="../submodules/libjade/src/fips202" kem.jazz
+#[ct = "sk × pk → sk × {pk, sk}"]
+export fn keygen_derand(
+    reg mut ptr u8[32] sk,
+    reg mut ptr u8[32 + MLKEM_PUBLICKEYBYTES] pk)
+ -> reg ptr u8[32],
+    reg ptr u8[32 + MLKEM_PUBLICKEYBYTES]
+{
+    #spill(sk);
+    pk = GeneratePKDerand(sk, pk);
+    #unspill(sk);
+    return sk, pk;
+}
+
