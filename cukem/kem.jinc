@@ -40,3 +40,86 @@ fn GeneratePKDerand(
     
     return pk;
 }
+
+fn combiner(
+    reg mut ptr u8[32] digest,
+    reg const ptr u8[32] m,
+    reg const ptr u8[32] ssX,
+    reg const ptr u8[32] cX)
+ -> reg ptr u8[32]
+{
+    stack u8[96] in;
+
+    in[0 : 32] = #copy(m);
+    in[32 : 32] = #copy(ssX);
+    in[32*2 : 32] = #copy(cX);
+
+    digest = sha3_256_96(digest, in);
+
+    return digest;
+}
+
+fn EncapsulateDerand(
+    reg mut ptr u8[32] ss,
+    reg mut ptr u8[32 + MLKEM_CIPHERTEXTBYTES] c,
+    reg const ptr u8[MLKEM_PUBLICKEYBYTES+32] pk,
+    reg const ptr u8[64] eseed
+)
+ -> reg mut ptr u8[32],
+    reg mut ptr u8[32 + MLKEM_CIPHERTEXTBYTES]
+{
+    stack u8[MLKEM_PUBLICKEYBYTES] pkM;
+    stack u8[32] pkX ssX cX_s R m;
+    stack u8[MLKEM_CIPHERTEXTBYTES] cM_s;
+    reg ptr u8[MLKEM_CIPHERTEXTBYTES] cM;
+    reg ptr u8[32] cX;
+    reg u64[4] eX t64;
+    stack u64[4] eX_s;
+    inline int i;
+
+    pkM = #copy(pk[0 : MLKEM_PUBLICKEYBYTES]);
+    pkX = #copy(pk[MLKEM_PUBLICKEYBYTES : 32]);
+
+    #spill(c, ss);
+
+    m = #copy(eseed[0:32]);
+
+    #spill(eseed);
+
+    R = sha3_256_32(R, m);
+
+    #unspill(eseed);
+    m = #copy(eseed[0:32]);
+    #spill(eseed);
+
+    cM_s = __indcpa_enc(cM_s, m, pkM, R);
+
+    #unspill(eseed);
+
+    for i = 0 to 4 { eX_s[i] = eseed[:u64 4+i]; } //Jump the first 32 bytes (64 bits = 8 bytes, 8*4=32 bytes) and copy the last 32
+
+    eX = #copy(eX_s);
+    t64 = __curve25519_mulx_base(eX); 
+    for i = 0 to 4 { cX_s[:u64 i] = t64[i]; }
+
+    eX = #copy(eX_s);
+    for i = 0 to 4 { t64[i] = pkX[:u64 i]; }
+    t64 = __curve25519_mulx(eX, t64);
+    for i = 0 to 4 { ssX[:u64 i] = t64[i]; }
+
+    #unspill(c);
+    cM = c[0: MLKEM_CIPHERTEXTBYTES];
+    cM = #copy(cM_s);
+    c[0: MLKEM_CIPHERTEXTBYTES] = cM;
+
+    cX = c[MLKEM_CIPHERTEXTBYTES : 32];
+    cX = #copy(cX_s);
+    c[MLKEM_CIPHERTEXTBYTES : 32] = cX;
+    #spill(c);
+
+    #unspill(ss);
+    ss = combiner(ss, m, ssX, cX);
+    #unspill(c);
+
+    return ss, c;
+}

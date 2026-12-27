@@ -48,18 +48,18 @@ def KeyGen_derand(coins):
 def KeyGen():
     return KeyGen_derand(urandom(32*3))
 
-def Encaps_derand(pk, coins):
-    assert len(coins) == 64 #32*2
+def Encaps_derand(pk, eseed):
+    assert len(eseed) == 64 #32*2
 
     (pkM, pkX) = pk
 
-    m = coins[:32]
+    m = eseed[:32]
 
     r = G32(m) # r needs to be 32 bytes according to FIPS 203
 
     cM = ML_KEM_768._k_pke_encrypt(pkM, m, r)
 
-    ske = coins[32:]
+    ske = eseed[32:]
 
     cX = x25519.X(ske, x25519.BASE) 
     ssX = x25519.X(ske, pkX)        

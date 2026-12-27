@@ -59,7 +59,7 @@ fn combiner(
     reg mut ptr u8[32] digest,
     reg const ptr u8[32] ssM,
     reg const ptr u8[32] ssX,
-    reg const ptr u8[32] ctX,
+    reg const ptr u8[32] cX,
     reg const ptr u8[32] pkX)
  -> reg ptr u8[32]
 {
@@ -67,7 +67,7 @@ fn combiner(
 
     in[0 : 32] = #copy(ssM);
     in[32 : 32] = #copy(ssX);
-    in[32*2 : 32] = #copy(ctX);
+    in[32*2 : 32] = #copy(cX);
     in[32*3 : 32] = #copy(pkX);
 
     // X-Wing label
@@ -98,8 +98,8 @@ fn EncapsulateDerand(
     stack u8[MLKEM_CIPHERTEXTBYTES] cM_s;
     reg ptr u8[MLKEM_CIPHERTEXTBYTES] cM;
     reg ptr u8[32] cX;
-    reg u64[4] ekX t64;
-    stack u64[4] ekX_s;
+    reg u64[4] eX t64;
+    stack u64[4] eX_s;
     inline int i;
     reg u64 r;
 
@@ -107,16 +107,16 @@ fn EncapsulateDerand(
     pkX = #copy(pk[MLKEM_PUBLICKEYBYTES : 32]);
 
     #spill(c, ss);
-    for i = 0 to 4 { ekX_s[i] = eseed[:u64 4+i]; } //Jump the first 32 bytes (64 bits = 8 bytes, 8*4=32 bytes) and copy the last 32
+    for i = 0 to 4 { eX_s[i] = eseed[:u64 4+i]; } //Jump the first 32 bytes (64 bits = 8 bytes, 8*4=32 bytes) and copy the last 32
     #spill(eseed);
 
-    ekX = #copy(ekX_s);
-    t64 = __curve25519_mulx_base(ekX); 
+    eX = #copy(eX_s);
+    t64 = __curve25519_mulx_base(eX); 
     for i = 0 to 4 { cX_s[:u64 i] = t64[i]; }
 
-    ekX = #copy(ekX_s);
+    eX = #copy(eX_s);
     for i = 0 to 4 { t64[i] = pkX[:u64 i]; }
-    t64 = __curve25519_mulx(ekX, t64);
+    t64 = __curve25519_mulx(eX, t64);
     for i = 0 to 4 { ssX[:u64 i] = t64[i]; }
 
     #unspill(eseed);
