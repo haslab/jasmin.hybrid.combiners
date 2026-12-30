@@ -90,7 +90,8 @@ fn EncapsulateDerand(
     reg const ptr u8[64] eseed
 )
  -> reg mut ptr u8[32],
-    reg mut ptr u8[32 + MLKEM_CIPHERTEXTBYTES]
+    reg mut ptr u8[32 + MLKEM_CIPHERTEXTBYTES],
+    reg u64
 {
     stack u8[MLKEM_PUBLICKEYBYTES] pkM;
     stack u8[32] pkX ssX cX_s;
@@ -123,6 +124,7 @@ fn EncapsulateDerand(
 
     cM_s, ssM, r = __crypto_kem_encaps_derand_jazz(cM_s, ssM, pkM, eseed[0:32]);
 
+    #spill(r);
     #unspill(c);
     cM = c[0: MLKEM_CIPHERTEXTBYTES];
     cM = #copy(cM_s);
@@ -139,9 +141,9 @@ fn EncapsulateDerand(
 
     #unspill(ss);
     ss = combiner(ss, ssM, ssX, cX_s, pkX);
-    #unspill(c);
+    #unspill(c, r);
 
-    return ss, c;
+    return ss, c, r;
 }
 
 fn Decapsulate(

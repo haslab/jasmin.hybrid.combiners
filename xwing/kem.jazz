@@ -13,7 +13,7 @@ export fn keygen_derand(
     return sk, pk;
 }
 
-#[ct = "ss × c × pk × eseed → {eseed, pk, ss} × {c, eseed, pk}"]
+#[ct = "ss × c × pk × eseed → {eseed, pk, ss} × {c, eseed, pk} × public"]
 export fn encaps_derand(
     reg mut ptr u8[32] ss,
     reg mut ptr u8[32 + MLKEM_CIPHERTEXTBYTES] c,
@@ -21,11 +21,14 @@ export fn encaps_derand(
     reg const ptr u8[64] eseed
 )
  -> reg mut ptr u8[32],
-    reg mut ptr u8[32 + MLKEM_CIPHERTEXTBYTES]
+    reg mut ptr u8[32 + MLKEM_CIPHERTEXTBYTES],
+    reg u64
 {
-    ss, c = EncapsulateDerand(ss, c, pk, eseed);
+    reg u64 r;
 
-    return ss, c;
+    ss, c, r = EncapsulateDerand(ss, c, pk, eseed);
+
+    return ss, c, r;
 }
 
 #[ct = "ss × c × sk → {c, sk, ss}"]
