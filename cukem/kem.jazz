@@ -27,3 +27,15 @@ export fn encaps_derand(
 
     return ss, c;
 }
+
+#[ct = "ss × c × sk → {c, sk, ss}"]
+export fn decaps(
+    reg mut ptr u8[32] ss,
+    reg const ptr u8[32 + MLKEM_CIPHERTEXTBYTES] c,
+    reg const ptr u8[32] sk)
+ -> reg ptr u8[32]
+{
+    ss = Decapsulate(ss, c, sk);
+
+    return ss;
+}

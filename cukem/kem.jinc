@@ -1,5 +1,6 @@
 require "../submodules/libjade/src/mlkem/avx2/sct/768/params.jinc"
 require "../submodules/libjade/src/mlkem/avx2/sct/common/indcpa.jinc"
+require "../submodules/libjade/src/mlkem/avx2/sct/common/verify.jinc"
 require "../submodules/formosa_25519/src/crypto_scalarmult/curve25519/amd64/mulx/curve25519.jinc"
 require "keccak_functions.jazz"
 
@@ -59,6 +60,8 @@ fn combiner(
     return digest;
 }
 
+// TODO: pk check?
+
 fn EncapsulateDerand(
     reg mut ptr u8[32] ss,
     reg mut ptr u8[32 + MLKEM_CIPHERTEXTBYTES] c,
@@ -87,10 +90,6 @@ fn EncapsulateDerand(
     #spill(eseed);
 
     R = sha3_256_32(R, m);
-
-    #unspill(eseed);
-    m = #copy(eseed[0:32]);
-    #spill(eseed);
 
     cM_s = __indcpa_enc(cM_s, m, pkM, R);
 
@@ -122,4 +121,55 @@ fn EncapsulateDerand(
     #unspill(c);
 
     return ss, c;
+}
+
+fn Decapsulate(
+    reg mut ptr u8[32] ss,
+    reg const ptr u8[32 + MLKEM_CIPHERTEXTBYTES] c,
+    reg const ptr u8[32] sk)
+ -> reg ptr u8[32]
+{
+    stack u8[MLKEM_CIPHERTEXTBYTES] cM altcM;
+    stack u8[32] cX ssX R altss m;
+    stack u8[MLKEM_POLYVECBYTES] skM;
+    stack u8[96] expanded;
+    stack u8[1152] in;
+    stack u8[MLKEM_PUBLICKEYBYTES] pkM;
+    reg u64[4] t64;
+    reg u64[4] cX64;
+    stack u64 cnd;
+    inline int i;
+
+    cM = #copy(c[0 : MLKEM_CIPHERTEXTBYTES]);
+    cX = #copy(c[MLKEM_CIPHERTEXTBYTES : 32]);
+
+    #spill(ss);
+    expanded = shake256_32_96(sk, expanded);
+
+    pkM, skM = __indcpa_keypair(pkM, skM, expanded[0:32]);
+
+    m = __indcpa_dec(m, cM, skM);
+
+    R = sha3_256_32(R, m);
+
+    altcM = __indcpa_enc(altcM, m, pkM, R);
+
+    cnd = __verify(cM, altcM); // 0 if cM==altcM, 1 otherwise
+
+    in[0 : 32] = #copy(expanded[64:32]); // copy of s
+    in[32 : MLKEM_CIPHERTEXTBYTES] = #copy(cM);
+    in[32 + MLKEM_CIPHERTEXTBYTES : 32] = #copy(cX);
+
+    altss = shake256_1152_32(in, altss);
+
+    for i = 0 to 4 { t64[i] = expanded[:u64 4+i]; }
+    for i = 0 to 4 { cX64[i] = cX[:u64 i]; }
+    t64 = __curve25519_mulx(t64, cX64);
+    for i = 0 to 4 { ssX[:u64 i] = t64[i]; }
+
+    #unspill(ss);
+    ss = combiner(ss, m, ssX, cX);
+    
+    ss = __cmov(ss, altss, cnd);
+    return ss;
 }
